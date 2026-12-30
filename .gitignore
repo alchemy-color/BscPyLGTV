@@ -1,0 +1,23 @@
+# macOS
+.DS_Store
+
+# TV pairing keys (secret)
+*.sqlite
+
+# Build output
+.build/
+.swiftpm/
+build/
+dist/
+__pycache__/
+*.pyc
+
+# Upstream library reference copy; the app installs bscpylgtv from PyPI
+/bscpylgtv-master/
+
+# Personal calibration data
+/luts/
+/backup*
+
+# Local tool settings
+.claude/settings.local.json
