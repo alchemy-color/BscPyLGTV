@@ -685,9 +685,19 @@ final class AppState: ObservableObject {
         selectedDeviceID = device.id
     }
 
+    /// Select the simulated TV, adding it if needed, and connect to it.
+    func trySimulatedTV() {
+        let device = devices.first(where: \.isSimulated)
+            ?? Device(name: "Simulated TV", host: Device.simulatorHost)
+        upsert(device)
+        connect(device)
+    }
+
     func removeDevice(_ device: Device) {
+        // Removing the device changes the selection, so check it first.
+        let wasSelected = selectedDeviceID == device.id
         devices.removeAll { $0.id == device.id }
-        if case .connected = connectionStatus, selectedDevice?.id == device.id {
+        if case .connected = connectionStatus, wasSelected {
             disconnect()
         }
     }

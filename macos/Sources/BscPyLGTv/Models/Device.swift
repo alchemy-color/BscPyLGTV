@@ -14,6 +14,13 @@ struct Device: Identifiable, Codable, Equatable {
 
     static let pairingTypes = ["PROMPT", "PIN", "COMBINED", "LGSWITCH-PIN"]
 
+    /// Reserved host: the bridge connects to its built-in simulated TV.
+    static let simulatorHost = "simulator"
+
+    var isSimulated: Bool {
+        host.trimmingCharacters(in: .whitespaces).lowercased() == Self.simulatorHost
+    }
+
     var isValid: Bool { !host.trimmingCharacters(in: .whitespaces).isEmpty }
 
     func connectParams(defaultKeyFilePath: String) -> JSONValue {

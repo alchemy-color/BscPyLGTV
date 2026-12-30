@@ -118,6 +118,9 @@ enum HelpContent {
             "Key file path and Client key fields are optional: only fill them if you keep keys "
             + "somewhere non-standard or want to reuse a key from another tool "
             + "(ColorControl, aiopylgtv, bscpylgtvcommand all share the same file).",
+            "No TV at hand? Click “Try simulated TV” under the TV list. It connects to a demo "
+            + "2022 OLED that reacts to the remote, inputs, apps, picture, sound and calibration "
+            + "commands. Nothing reaches a real TV, and its state resets each time you connect.",
             "Enable “Connect without SSL” only if your model/firmware refuses TLS on port 3001.",
         ],
         tips: [

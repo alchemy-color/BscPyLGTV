@@ -126,7 +126,8 @@ struct ContentView: View {
                 color: app.bridgeStatus.isReady ? .green : .orange
             )
             StatusBadge(
-                text: app.connectionStatus.label,
+                text: app.connectionStatus.label
+                    + (app.connectionStatus.isConnected && app.tv.isSimulated ? " (simulated)" : ""),
                 color: connectionColor
             )
         }

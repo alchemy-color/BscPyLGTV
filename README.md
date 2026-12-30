@@ -19,10 +19,19 @@ config, internal test patterns).
 | `macos/Tests/` | Bridge tests |
 | `macos/Scripts/` | App build and icon scripts |
 
+## Download
+
+Get the latest zip from [Releases](https://github.com/alchemy-color/BscPyLGTV/releases),
+unzip it and move `BscPyLGTV.app` to Applications. You also need Python 3, from
+[python.org](https://www.python.org/downloads/) or Homebrew.
+
+The app is not notarized by Apple, so macOS blocks it the first time. Try to open it once,
+then go to **System Settings > Privacy & Security** and click **Open Anyway**.
+
 ## Requirements
 
 - macOS 13 or later
-- Swift 5.9 or later (Xcode or its command line tools)
+- Swift 5.9 or later to build from source (Xcode or its command line tools)
 - Python 3 with `venv` and `pip`
 
 ## Build and run
@@ -38,6 +47,12 @@ open macos/dist/BscPyLGTV.app
 If the configured Python lacks `bscpylgtv` or `numpy`, the app creates its own
 environment in `~/Library/Application Support/BscPyLGTV/venv` and installs both
 from PyPI. The first launch therefore needs a network connection.
+
+## Try it without a TV
+
+In **Devices**, click **Try simulated TV**. The app connects to a built-in demo of a 2022
+OLED that responds to every section, including calibration. Nothing is sent to a real TV,
+and its state resets each time you connect.
 
 ## Connect to a TV
 

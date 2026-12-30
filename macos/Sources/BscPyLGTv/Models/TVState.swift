@@ -5,6 +5,7 @@ struct TVState: Equatable {
     var raw: JSONValue = .object([:])
 
     var host: String? { raw["host"]?.stringValue }
+    var isSimulated: Bool { raw["simulated"]?.boolValue ?? false }
     var isRegistered: Bool { raw["registered"]?.boolValue ?? false }
     var isConnected: Bool { raw["connected"]?.boolValue ?? false }
 

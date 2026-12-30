@@ -10,7 +10,8 @@ Protocol (one JSON object per line, UTF-8, on stdin/stdout):
 
 Methods:
   hello         -> environment/version info (no TV required)
-  connect       -> create a WebOsClient and connect (handles pairing/pin)
+  connect       -> create a WebOsClient and connect (handles pairing/pin);
+                   host "simulator" connects to a built-in simulated TV
   disconnect    -> close the current connection
   state         -> current state snapshot
   submit_pin    -> answer a pending PIN prompt (handled on the reader thread)
@@ -72,6 +73,8 @@ class Context:
         self.pending_requests = 0
         self.blocked_funcs = set()
         self.picture_mode = None
+        self.simulator = None
+        self.power_off_task = None
 
 
 CTX = Context()
@@ -177,12 +180,20 @@ builtins.input = _bridge_input
 # state snapshot
 # --------------------------------------------------------------------------
 
+SIMULATOR_HOST = "simulator"
+
+
+def client_host(client):
+    return SIMULATOR_HOST if CTX.simulator is not None else client.ip
+
+
 def snapshot(client):
     if client is None:
         return {"connected": False, "registered": False, "host": None}
     try:
         return to_jsonable({
-            "host": client.ip,
+            "host": client_host(client),
+            "simulated": CTX.simulator is not None,
             "registered": client.is_registered(),
             "connected": client.is_connected(),
             "power": client.power_state,
@@ -295,7 +306,11 @@ async def do_connect(params):
     if not kwargs["ip"]:
         raise BridgeError("Missing host", "InvalidParams")
 
-    client = await WebOsClient.create(**kwargs)
+    if kwargs["ip"].strip().lower() == SIMULATOR_HOST:
+        client = await _create_simulated_client(kwargs)
+    else:
+        client = await WebOsClient.create(**kwargs)
+    _avoid_power_off_deadlock(client)
     await client.register_state_update_callback(on_state_change)
     CTX.client = client
 
@@ -303,15 +318,58 @@ async def do_connect(params):
         await client.connect()
     except Exception:
         CTX.client = None
+        await _stop_simulator()
         raise
 
     CTX.connected = True
     CTX.picture_mode = None
     CTX.watcher_task = asyncio.create_task(watch_connection(client))
-    emit("connected", {"host": client.ip, "registered": client.is_registered()})
+    emit("connected", {"host": client_host(client), "registered": client.is_registered()})
     await _refresh_picture_mode(client)
     emit("state", snapshot(client))
-    return {"host": client.ip, "registered": client.is_registered()}
+    return {"host": client_host(client), "registered": client.is_registered()}
+
+
+def _avoid_power_off_deadlock(client):
+    """Let the connection close when the TV reports that it is off.
+
+    The library disconnects from inside its own power-state callback. The
+    disconnect then waits for that same callback to finish, so it never
+    completes. Running it in a separate task breaks the cycle.
+    """
+    original = client.set_power_state
+
+    async def set_power_state(payload):
+        client._power_state = {"state": payload.get("state", "Unknown")}
+        if client.is_on:
+            await original(payload)
+        else:
+            CTX.power_off_task = asyncio.create_task(original(payload))
+
+    client.set_power_state = set_power_state
+
+
+async def _create_simulated_client(kwargs):
+    """Start the simulated TV and return a regular client that points at it."""
+    from bscpylgtv import WebOsClient
+
+    # A __pycache__ inside the app bundle would break its code signature.
+    sys.dont_write_bytecode = True
+    import simulator
+
+    CTX.simulator = simulator.SimulatedTV()
+    await CTX.simulator.start()
+    # An explicit client key keeps the simulator out of the user's key store.
+    client = await WebOsClient.create(**{
+        **kwargs, "ip": "127.0.0.1", "without_ssl": True, "client_key": simulator.CLIENT_KEY})
+    client.port = CTX.simulator.port
+    return client
+
+
+async def _stop_simulator():
+    tv, CTX.simulator = CTX.simulator, None
+    if tv is not None:
+        await tv.stop()
 
 
 async def do_disconnect():
@@ -323,6 +381,7 @@ async def do_disconnect():
         except Exception as ex:
             logger.debug("disconnect error: %s", ex)
         CTX.client = None
+    await _stop_simulator()
     emit("disconnected", {"reason": "requested"})
     emit("state", snapshot(None))
     return {"ok": True}

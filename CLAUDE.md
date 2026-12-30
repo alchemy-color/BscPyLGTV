@@ -43,6 +43,9 @@ SwiftUI views -> AppState -> BridgeProcess -> bridge.py -> WebOsClient -> TV
   `HelpContent.swift`; update it when a feature changes.
 - `macos/Bridge/bridge.py`: protocol is documented in its docstring. `invoke` calls any
   public `WebOsClient` method by name, so most new features need only Swift changes.
+- `macos/Bridge/simulator.py`: simulated TV, used when the host is `simulator`. A loopback
+  websocket server that the unmodified `WebOsClient` connects to. Extend `handle` when the
+  app starts using a new endpoint.
 - `bscpylgtv-master/bscpylgtv/webos_client.py`: the client. LUT parsing is in `lut_tools.py`.
 
 ## Gotchas
@@ -50,11 +53,13 @@ SwiftUI views -> AppState -> BridgeProcess -> bridge.py -> WebOsClient -> TV
 - **The app does not use `bscpylgtv-master/`.** It installs `bscpylgtv` from PyPI into
   its venv. Local library edits have no effect until installed there. Prefer working
   around library behavior in `bridge.py`.
-- **`bridge.py` is copied into the app at build time.** Rebuild after editing it, or set
+- **`bridge.py` and `simulator.py` are copied into the app at build time.** Rebuild after editing them, or set
   `BSCPYLGTV_BRIDGE` to the source file.
 - **stdout belongs to the protocol.** In `bridge.py`, use `logger` or `emit`, never `print`.
 - **PIN pairing blocks the event loop** inside the library's `input()`. `submit_pin` is
   therefore handled on the stdin reader thread; keep it there.
+- **The library deadlocks on power-off** when it disconnects from its own power callback.
+  `_avoid_power_off_deadlock` in `bridge.py` works around it.
 - **Firmware differs in what it allows.** `bridge.py` wraps settings reads, settings
   writes and screenshots with fallbacks. Use those paths and extend the tests with fakes.
 - **3D LUT size depends on the TV chip**: 33 points on `O`/`G` models, 17 on `H`. The

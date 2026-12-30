@@ -87,8 +87,123 @@ class BridgeProc:
             self.proc.kill()
 
 
+def simulator_tests():
+    """Drive the built-in simulated TV through the real client library."""
+    import tempfile
+
+    bp = BridgeProc()
+    ids = iter(range(100, 1000))
+
+    def call(method, params=None):
+        return bp.request(method, params, req_id=next(ids)) or {}
+
+    def invoke(func, *args):
+        return call("invoke", {"func": func, "args": list(args)})
+
+    def state(key, expected):
+        # State arrives through subscriptions, so allow it a moment.
+        for _ in range(40):
+            value = call("state").get("result", {}).get(key)
+            if value == expected:
+                return True
+            time.sleep(0.05)
+        print(f"    {key}: expected {expected!r}, got {value!r}")
+        return False
+
+    def picture(key):
+        return invoke("get_picture_settings", [key]).get("result", {}).get(key)
+
+    res = call("connect", {"host": "simulator"})
+    check("simulator: connects", res.get("result", {}).get("host") == "simulator", str(res))
+    snap = call("state").get("result", {})
+    check("simulator: reports state",
+          snap.get("simulated") is True and snap.get("isOn") is True
+          and len(snap.get("apps") or {}) > 3 and len(snap.get("inputs") or {}) == 4
+          and len(snap.get("channels") or []) > 1 and snap.get("pictureMode") == "expert1",
+          str(snap))
+    check("simulator: key is not stored",
+          "127.0.0.1" not in (call("list_keys").get("result") or {}))
+
+    invoke("set_volume", 30)
+    check("simulator: volume", state("volume", 30))
+    invoke("button", "VOLUMEUP")
+    check("simulator: remote button", state("volume", 31))
+    invoke("button", "MUTE")
+    check("simulator: mute button", state("muted", True))
+    invoke("set_input", "HDMI_2")
+    check("simulator: input", state("currentApp", "com.webos.app.hdmi2"))
+    invoke("launch_app", "netflix")
+    check("simulator: app", state("currentApp", "netflix"))
+    invoke("set_channel", "sim_3")
+    check("simulator: channel", state("currentApp", "com.webos.app.livetv")
+          and state("currentChannel", {"returnValue": True, "channelId": "sim_3",
+                                       "channelNumber": "3", "channelName": "Demo Sports"}))
+    invoke("turn_screen_off")
+    check("simulator: screen off", state("isScreenOn", False))
+    invoke("turn_screen_on")
+    check("simulator: screen on", state("isScreenOn", True))
+    invoke("change_sound_output", "external_arc")
+    check("simulator: sound output", state("soundOutput", "external_arc"))
+
+    invoke("set_settings", "picture", {"contrast": 42})
+    check("simulator: picture setting", picture("contrast") == 42)
+    invoke("set_current_picture_mode", "vivid")
+    check("simulator: picture mode",
+          state("pictureMode", "vivid") and picture("contrast") == 100)
+    res = invoke("get_picture_settings", ["contrast", "bogus"]).get("result", {})
+    check("simulator: rejects unknown key",
+          res.get("_rejectedKeys") == ["bogus"] and res.get("contrast") == 100, str(res))
+
+    if bp.boot["data"].get("calibration"):
+        check("simulator: upload needs a session", "error" in invoke("upload_1d_lut"))
+        res = invoke("start_calibration", "expert1")
+        check("simulator: start calibration", "error" not in res, str(res))
+        invoke("set_contrast", 77)
+        check("simulator: calibration level", picture("contrast") == 77)
+        with tempfile.TemporaryDirectory() as folder:
+            source = os.path.join(folder, "in.3dlut")
+            backup = os.path.join(folder, "out.3dlut")
+            check("simulator: 3D LUT backup", "error" not in invoke("get_3d_lut", source))
+            with open(source) as f:
+                lines = f.read().splitlines()
+            first = next(i for i, line in enumerate(lines) if not line.startswith("#"))
+            lines[first] = "7 8 9"
+            with open(source, "w") as f:
+                f.write("\n".join(lines) + "\n")
+            res = invoke("upload_3d_lut_bt709_from_file", source)
+            check("simulator: 3D LUT upload", "error" not in res, str(res))
+            invoke("get_3d_lut", backup)
+            with open(backup) as f:
+                data = [line.split() for line in f if not line.startswith("#")]
+            check("simulator: 3D LUT reads back", data[0] == ["7", "8", "9"], str(data[0]))
+        for func, args in (
+                ("set_bypass_modes_sdr", [True]), ("set_bypass_modes_hdr10", [True]),
+                ("set_bypass_modes_dovi", []), ("reset_factory_data_sdr", []),
+                ("reset_factory_data_hdr10", []), ("reset_factory_data_dovi", []),
+                ("set_tonemap_params", ["hdr_cinema", 760]), ("get_1d_lut", []),
+                ("get_3by3_gamut_data", []), ("set_itpg_patch_window", []),
+                ("toggle_itpg", [True, 1]), ("get_calibration_info", []),
+                ("set_sm_white_balance", ["warm", 192, 169, 111]),
+                ("enable_tpc_or_gsr", ["tpc", False]), ("end_calibration", [])):
+            res = invoke(func, *args)
+            check(f"simulator: {func}", res and "error" not in res, str(res))
+
+    invoke("power_off")
+    check("simulator: power off disconnects", state("connected", False))
+    res = call("connect", {"host": "simulator"})
+    check("simulator: reconnects with fresh state",
+          "error" not in res and state("volume", 12), str(res))
+    check("simulator: disconnects", call("disconnect").get("result", {}).get("ok") is True)
+    call("shutdown")
+    check("simulator: bridge exits cleanly", bp.proc.wait(timeout=10) == 0)
+    stderr = bp.proc.stderr.read().strip()
+    check("simulator: no stderr output", not stderr, stderr)
+    bp.close()
+
+
 def main():
     print(f"python: {PYTHON}")
+    simulator_tests()
     bp = BridgeProc()
 
     check("boot event received", bp.boot is not None)

@@ -44,7 +44,7 @@ struct DevicesView: View {
                             Text(device.name)
                                 .font(.callout.weight(.medium))
                                 .lineLimit(1)
-                            Text(device.host.isEmpty ? "—" : device.host)
+                            Text(device.isSimulated ? "Built-in demo" : (device.host.isEmpty ? "—" : device.host))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -70,6 +70,15 @@ struct DevicesView: View {
                 .controlSize(.small)
                 .help("Create an empty TV entry, then fill in its Name and Host / IP on the right "
                       + "(step-by-step guide: Help → Adding a device)")
+                Button {
+                    app.trySimulatedTV()
+                } label: {
+                    Label("Try simulated TV", systemImage: "play.tv")
+                }
+                .controlSize(.small)
+                .disabled(app.connectionStatus == .connecting)
+                .help("Connect to a built-in demo TV to explore the app – no hardware needed, "
+                      + "and nothing is sent to a real TV")
             }
         }
     }
