@@ -20,7 +20,16 @@ private struct NumberField: View {
 }
 
 struct CalibrationView: View {
+    private enum Tab: String, CaseIterable {
+        case levels = "Levels & info"
+        case luts = "LUTs"
+        case toneMapping = "Tone mapping"
+        case patterns = "Patterns"
+        case service = "Service"
+    }
+
     @EnvironmentObject private var app: AppState
+    @AppStorage("bscpylgtv.calibrationTab") private var tab = Tab.levels
 
     private static let sdrModes = ["cinema", "expert1", "expert2", "game",
                                    "technicolorExpert", "filmMaker"]
@@ -128,13 +137,26 @@ struct CalibrationView: View {
                     }
                 } else {
                     modeSection
-                    levelsSection
-                    lutSection
-                    tonemapSection
-                    doviSection
-                    itpgSection
-                    serviceSection
-                    infoSection
+                    Picker("Calibration tools", selection: $tab) {
+                        ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+
+                    switch tab {
+                    case .levels:
+                        levelsSection
+                        infoSection
+                    case .luts:
+                        lutSection
+                    case .toneMapping:
+                        tonemapSection
+                        doviSection
+                    case .patterns:
+                        itpgSection
+                    case .service:
+                        serviceSection
+                    }
                 }
             }
         }

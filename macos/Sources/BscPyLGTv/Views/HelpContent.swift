@@ -304,20 +304,22 @@ enum HelpContent {
                     "Pick the picture mode (SDR / HDR10 / DoVi group) → Start calibration. "
                     + "The badge turns orange “Calibration ACTIVE”."),
             .titled("2. Set the basics",
-                    "OLED light / contrast / brightness / color via the calibration API "
+                    "Levels & info tab: OLED light / contrast / brightness / color via the calibration API "
                     + "(these bypass the normal UI paths)."),
             .titled("3. Bypass or upload",
-                    "“Bypass SDR/HDR10/DoVi” resets DDC and uploads unity LUTs; "
+                    "LUTs tab: “Bypass SDR/HDR10/DoVi” resets DDC and uploads unity LUTs; "
                     + "then upload your .cal/.1dlut and .cube files. 3D LUTs need the "
                     + "software_info state (enabled by default in this app)."),
             .titled("4. End the session",
                     "Always press End calibration when finished – tone mapping stays "
                     + "bypassed while the session is open."),
             .titled("Backups first",
-                    "Use the Backup buttons (1D LUT / 3D LUT / 3x3 matrix) before you "
+                    "Use the Backup buttons in the LUTs tab (1D LUT / 3D LUT / 3x3 matrix) before you "
                     + "overwrite anything."),
         ],
         paragraphs: [
+            "The picture mode and session controls stay above the tabs and apply to all of them. "
+            + "Tone mapping also holds the Dolby Vision config.",
             "Calibration data is per picture mode and per signal type (SDR, HDR10, DoVi are "
             + "independent). Model notes: Alpha 9 chips use 33-point 3D LUTs, Alpha 7 "
             + "17-point. The iTPG pattern generator is available on 2019+ models.",
