@@ -50,13 +50,14 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(SidebarItem.allCases, selection: $selection) { item in
-                Label {
-                    Text(item.rawValue)
-                        .padding(.leading, 6)
-                } icon: {
+                // Not a Label: the sidebar clips a Label's icon to a narrow slot.
+                HStack(spacing: 8) {
                     Image(systemName: item.systemImage)
-                        .font(.system(size: 19))
-                        .frame(width: 28, height: 28)
+                        .font(.system(size: 18))
+                        .foregroundStyle(selection == item ? Color.primary : Color.accentColor)
+                        .frame(width: 30, height: 28)
+                        .accessibilityHidden(true)
+                    Text(item.rawValue)
                 }
                     .tag(item)
                     .help(item.help)

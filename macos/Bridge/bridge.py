@@ -40,7 +40,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
 
-BRIDGE_VERSION = "1.0.2"
+BRIDGE_VERSION = "1.0.3"
 PIN_TIMEOUT_SECONDS = 600
 
 logger = logging.getLogger("bscpylgtv.bridge")
