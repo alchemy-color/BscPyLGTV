@@ -93,3 +93,9 @@ MIT; see [LICENSE](LICENSE). Licenses of the projects it builds on are in
 
 This is an unofficial project, not affiliated with or endorsed by LG Electronics, Dolby
 Laboratories or Blackmagic Design. Product names are trademarks of their owners.
+
+## Support
+
+If this is useful to you, you can support the work:
+
+<a href="https://www.buymeacoffee.com/alchemycolor"><img src="https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&emoji=&slug=alchemycolor&button_colour=FFDD00&font_colour=000000&font_family=Cookie&outline_colour=000000&coffee_colour=ffffff" alt="Buy me a coffee" height="40"></a>
