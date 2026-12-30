@@ -23,6 +23,7 @@ Methods:
 
 import asyncio
 import builtins
+import errno
 import html
 import json
 import logging
@@ -40,7 +41,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
 
-BRIDGE_VERSION = "1.0.3"
+BRIDGE_VERSION = "1.0.4"
 PIN_TIMEOUT_SECONDS = 600
 
 logger = logging.getLogger("bscpylgtv.bridge")
@@ -316,9 +317,13 @@ async def do_connect(params):
 
     try:
         await client.connect()
-    except Exception:
+    except Exception as ex:
         CTX.client = None
         await _stop_simulator()
+        message = _connect_error_message(ex, kwargs["ip"])
+        if message:
+            logger.warning("Connecting to %s failed: %r", kwargs["ip"], ex)
+            raise BridgeError(message, "ConnectFailed") from ex
         raise
 
     CTX.connected = True
@@ -328,6 +333,22 @@ async def do_connect(params):
     await _refresh_picture_mode(client)
     emit("state", snapshot(client))
     return {"host": client_host(client), "registered": client.is_registered()}
+
+
+def _connect_error_message(ex, host):
+    """Explain a network failure (None if it is some other kind of error)."""
+    if isinstance(ex, socket.gaierror):
+        return f"No device named \"{host}\" was found. Check Host / IP in Devices."
+    if isinstance(ex, ConnectionRefusedError):
+        return (f"{host} refused the connection. Check that this is the TV's address and "
+                "that LG Connect Apps is on in the TV's network settings.")
+    if isinstance(ex, (asyncio.TimeoutError, TimeoutError)) or (
+            isinstance(ex, OSError) and ex.errno in (
+                errno.EHOSTUNREACH, errno.ENETUNREACH, errno.EHOSTDOWN, errno.ETIMEDOUT)):
+        return (f"No answer from {host}. Check that the TV is on, that it is on the same "
+                "network, and that BscPyLGTV is allowed in System Settings > Privacy & "
+                "Security > Local Network.")
+    return None
 
 
 def _avoid_power_off_deadlock(client):
@@ -510,6 +531,21 @@ def _rejected_keys(ex):
     if match:
         return [match.group(1)]
     return []
+
+
+def _error_message(ex):
+    """Readable text for an exception raised while handling a request."""
+    response = ex.args[0] if ex.args else None
+    if isinstance(response, dict):
+        # The library raises TV errors with the whole response as the argument.
+        payload = response.get("payload")
+        text = payload.get("errorText") if isinstance(payload, dict) else None
+        text = text or response.get("error")
+        if text:
+            return f"The TV refused the command: {text}"
+    if isinstance(ex, (LookupError, TypeError, AttributeError)):
+        return f"{ex.__class__.__name__}: {ex}"
+    return str(ex) or ex.__class__.__name__
 
 
 def _friendly_tv_error(ex):
@@ -1159,7 +1195,7 @@ async def handle_request(req):
         respond_error(req_id, "ImportError", str(ex))
     except Exception as ex:
         logger.debug("%s", traceback.format_exc())
-        respond_error(req_id, ex.__class__.__name__, str(ex) or ex.__class__.__name__)
+        respond_error(req_id, ex.__class__.__name__, _error_message(ex))
     finally:
         with CTX.pending_cond:
             CTX.pending_requests = max(0, CTX.pending_requests - 1)

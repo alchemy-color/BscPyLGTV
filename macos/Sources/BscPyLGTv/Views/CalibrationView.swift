@@ -432,23 +432,28 @@ struct CalibrationView: View {
                 }
 
                 GroupBox("Convert files") {
-                    HStack {
-                        Button("1DLUT → .cal…") {
-                            pickOpenFile { inPath in
-                                pickSaveFile(fallback: "converted.cal") { outPath in
-                                    Task {
-                                        await runResult("convert_1dlut_to_cal",
-                                                        [.string(inPath), .string(outPath)])
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("A .cal file keeps only 23 points per color, so it is not a backup. Keep the .1dlut file.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        HStack {
+                            Button("1DLUT → .cal…") {
+                                pickOpenFile { inPath in
+                                    pickSaveFile(fallback: "converted.cal") { outPath in
+                                        Task {
+                                            await runResult("convert_1dlut_to_cal",
+                                                            [.string(inPath), .string(outPath)])
+                                        }
                                     }
                                 }
                             }
-                        }
-                        Button(".cal → 1DLUT…") {
-                            pickOpenFile { inPath in
-                                pickSaveFile(fallback: "converted.1dlut") { outPath in
-                                    Task {
-                                        await runResult("convert_cal_to_1dlut",
-                                                        [.string(inPath), .string(outPath)])
+                            Button(".cal → 1DLUT…") {
+                                pickOpenFile { inPath in
+                                    pickSaveFile(fallback: "converted.1dlut") { outPath in
+                                        Task {
+                                            await runResult("convert_cal_to_1dlut",
+                                                            [.string(inPath), .string(outPath)])
+                                        }
                                     }
                                 }
                             }

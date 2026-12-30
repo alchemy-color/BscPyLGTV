@@ -137,7 +137,7 @@ struct SoundView: View {
     private func reload() async {
         guard app.connectionStatus.isConnected else { return }
         do {
-            let keys = JSONValue.array(["soundOutput", "soundMode", "volumeLevel"].map { .string($0) })
+            let keys = JSONValue.array(["soundOutput", "soundMode"].map { .string($0) })
             let result = try await app.invokeList(
                 "get_system_settings", ["sound", keys], timeout: 30)
             soundSettings = (result["settings"] ?? result).objectValue ?? [:]

@@ -243,7 +243,7 @@ class SimulatedTV:
             return {key: [{"id": app, "title": title} for app, title in APPS.items()]}
         if uri == ep.LAUNCH:
             app = payload["id"]
-            if app not in APPS and not app.startswith("com.webos.app."):
+            if app not in APPS and not app.startswith(("com.webos.app.", "com.palm.app.")):
                 raise TVError(f"No such app: {app}")
             self.app = app
             return None

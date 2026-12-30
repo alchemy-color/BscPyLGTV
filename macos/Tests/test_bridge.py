@@ -130,6 +130,21 @@ def simulator_tests():
     check("simulator: remote button", state("volume", 31))
     invoke("button", "MUTE")
     check("simulator: mute button", state("muted", True))
+    call("disconnect")
+    for host, text in (("127.0.0.1", "refused the connection"),
+                       ("no-such-tv.invalid", "No device named"),
+                       ("192.0.2.1", "No answer from")):  # reserved, never answers
+        res = call("connect", {"host": host, "timeoutConnect": 1, "retryAttempts": 1})
+        check(f"readable connect error: {text}",
+              text in res.get("error", {}).get("message", ""), str(res))
+    res = call("connect", {"host": "simulator"})
+    check("simulator: connects after failures", "error" not in res, str(res))
+    res = invoke("launch_app", "no.such.app")
+    check("simulator: readable TV error",
+          res.get("error", {}).get("message") == "The TV refused the command: No such app: no.such.app",
+          str(res))
+    res = invoke("launch_app_with_params", "com.palm.app.settings", {"target": "PictureMode"})
+    check("simulator: opens picture settings", "error" not in res, str(res))
     for delta in ((100, -50), (-30, 10), (5000, 0)):
         invoke("move", *delta)
     res = [invoke("scroll", 0, -5), invoke("click"), invoke("click")]

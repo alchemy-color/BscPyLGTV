@@ -26,7 +26,7 @@ enum BridgeFailure: LocalizedError {
         case .timeout(let method):
             return "The bridge did not answer '\(method)' in time."
         case .remote(let type, let message):
-            return message.isEmpty ? type : "\(type): \(message)"
+            return message.isEmpty ? type : message
         case .startFailed(let message):
             return message
         }
