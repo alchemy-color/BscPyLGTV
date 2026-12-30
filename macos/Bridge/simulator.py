@@ -119,6 +119,7 @@ class SimulatedTV:
              "icon": f"HDMI_{n}.png", "connected": n < 3}
             for n in range(1, 5)
         ]
+        self.pointer = (960, 540)  # center of a 1920x1080 screen
         self.calibration_mode = None
         self.calibration = {}
         self.alerts = {}
@@ -311,6 +312,9 @@ class SimulatedTV:
 
     def _input(self, message):
         fields = dict(line.split(":", 1) for line in message.splitlines() if ":" in line)
+        if fields.get("type") != "button":
+            self._pointer_input(fields)
+            return
         name = fields.get("name")
         if name in ("VOLUMEUP", "VOLUMEDOWN"):
             self._set_volume(self.volume + (1 if name == "VOLUMEUP" else -1))
@@ -324,6 +328,16 @@ class SimulatedTV:
             self.app = BUTTON_APPS[name]
         elif name:
             logger.info("Simulated TV received button %s", name)
+
+    def _pointer_input(self, fields):
+        x, y = self.pointer
+        if fields["type"] == "move":
+            self.pointer = (min(1919, max(0, x + int(fields["dx"]))),
+                            min(1079, max(0, y + int(fields["dy"]))))
+        elif fields["type"] == "click":
+            logger.info("Simulated TV: pointer clicked at %d, %d", x, y)
+        elif fields["type"] == "scroll":
+            logger.debug("Simulated TV: scrolled by %s, %s", fields["dx"], fields["dy"])
 
     def _luna(self, uri, params):
         if uri == ep.LUNA_SET_SYSTEM_SETTINGS:

@@ -40,7 +40,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from urllib.request import Request, urlopen
 
-BRIDGE_VERSION = "1.0.0"
+BRIDGE_VERSION = "1.0.1"
 PIN_TIMEOUT_SECONDS = 600
 
 logger = logging.getLogger("bscpylgtv.bridge")
@@ -394,6 +394,9 @@ async def require_client():
     return client
 
 
+_POINTER_FUNCS = frozenset({"move", "click", "scroll"})
+
+
 async def do_invoke(params):
     params = params or {}
     func_name = params.get("func")
@@ -404,6 +407,11 @@ async def do_invoke(params):
     kwargs = params.get("kwargs") or {}
     if not isinstance(args, list) or not isinstance(kwargs, dict):
         raise BridgeError("args must be a list and kwargs must be an object", "InvalidParams")
+    if func_name in _POINTER_FUNCS:
+        # Sent many times a second, so skip the log line and the state snapshot.
+        await getattr(client, func_name)(*args, **kwargs)
+        return None
+
     logger.debug("invoke %s(%s)", func_name, ", ".join(map(repr, args)))
 
     # Resilient wrappers: the TV rejects some keys ("Some keys are not

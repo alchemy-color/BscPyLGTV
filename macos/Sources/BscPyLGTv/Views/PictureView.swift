@@ -26,10 +26,9 @@ struct PictureView: View {
     @State private var selectedMode = "expert1"
     @State private var useSystemMode = false
 
-    @State private var truMotion = "off"
-    @State private var toneMapping = "on"
-    @State private var colorGamut = "auto"
-    @State private var mpegNr = "off"
+    /// Option values by settings key; missing until the TV reports or accepts one.
+    @State private var options: [String: String] = [:]
+    @State private var dumpText: String?
 
     @State private var rawCategory = "picture"
     @State private var rawJson = "{\"backlight\": 50}"
@@ -39,12 +38,10 @@ struct PictureView: View {
         Scrollable {
             VStack(alignment: .leading, spacing: 16) {
                 if !app.connectionStatus.isConnected {
-                    EmptyHint(
-                        title: "Not connected",
+                    NotConnectedHint(
                         message: "Connect to a TV to adjust picture settings.",
                         systemImage: "photo"
                     )
-                    .frame(height: 240)
                 } else {
                     modeSection
                     sliderSection
@@ -53,9 +50,32 @@ struct PictureView: View {
                 }
             }
         }
-        .task {
+        .task(id: app.connectionStatus.isConnected) {
             await reload()
         }
+        .sheet(isPresented: Binding(get: { dumpText != nil }, set: { if !$0 { dumpText = nil } })) {
+            dumpSheet
+        }
+    }
+
+    private var dumpSheet: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Current TV settings")
+                .font(.headline)
+            TextEditor(text: .constant(dumpText ?? ""))
+                .font(.system(.caption, design: .monospaced))
+            HStack {
+                Spacer()
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(dumpText ?? "", forType: .string)
+                }
+                Button("Done") { dumpText = nil }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(16)
+        .frame(width: 640, height: 480)
     }
 
     // MARK: - picture mode
@@ -65,14 +85,17 @@ struct PictureView: View {
                     helpTopic: "picture") {
             VStack(alignment: .leading, spacing: 10) {
                 Picker("Mode", selection: $selectedMode) {
-                    Group {
-                        ForEach(Self.sdrModes, id: \.self) { Text($0).tag($0) }
+                    if !(Self.sdrModes + Self.hdrModes + Self.dvModes).contains(selectedMode) {
+                        Text(selectedMode).tag(selectedMode)
                     }
-                    Group {
-                        ForEach(Self.hdrModes, id: \.self) { Text($0).tag($0) }
+                    Section("SDR") {
+                        ForEach(Self.sdrModes, id: \.self) { Text(FriendlyName.of($0)).tag($0) }
                     }
-                    Group {
-                        ForEach(Self.dvModes, id: \.self) { Text($0).tag($0) }
+                    Section("HDR10") {
+                        ForEach(Self.hdrModes, id: \.self) { Text(FriendlyName.of($0)).tag($0) }
+                    }
+                    Section("Dolby Vision") {
+                        ForEach(Self.dvModes, id: \.self) { Text(FriendlyName.of($0)).tag($0) }
                     }
                 }
                 .labelsHidden()
@@ -89,7 +112,7 @@ struct PictureView: View {
                         Task { await reload() }
                     }
                     .help("Re-read the current preset from the TV")
-                    Button("Dump live settings") {
+                    Button("Show all settings…") {
                         Task { await dumpLiveSettings() }
                     }
                     .help("Fetch the full currentSystemSettings tree from the TV and show it as JSON")
@@ -138,7 +161,7 @@ struct PictureView: View {
                 set: { sliders[key] = $0 }
             ),
             range: 0...100,
-            displayValue: "\(value(for: key))"
+            displayValue: "\(sliders[key].map { Int($0) } ?? value(for: key))"
         ) { newValue in
             Task {
                 await applySetting(key: key, value: .int(Int(newValue)))
@@ -150,62 +173,44 @@ struct PictureView: View {
     // MARK: - enumerated options
 
     private var optionsSection: some View {
-        SectionCard("Common options", helpTopic: "picture") {
+        SectionCard("Common options", subtitle: "Applies as soon as you choose",
+                    helpTopic: "picture") {
             VStack(spacing: 12) {
-                optionPicker(
-                    title: "TruMotion",
-                    selection: $truMotion,
-                    key: "truMotionMode",
-                    values: truMotionSet,
-                    currentApp: true
-                )
-                optionPicker(
-                    title: "HDR dynamic tone mapping",
-                    selection: $toneMapping,
-                    key: "hdrDynamicToneMapping",
-                    values: toneMappingSet
-                )
-                optionPicker(
-                    title: "Color gamut",
-                    selection: $colorGamut,
-                    key: "colorGamut",
-                    values: colorGamutSet
-                )
-                optionPicker(
-                    title: "MPEG noise reduction",
-                    selection: $mpegNr,
-                    key: "mpegNoiseReduction",
-                    values: mpegSet
-                )
+                optionPicker("TruMotion", key: "truMotionMode", currentApp: true)
+                optionPicker("HDR dynamic tone mapping", key: "hdrDynamicToneMapping")
+                optionPicker("Color gamut", key: "colorGamut")
+                optionPicker("MPEG noise reduction", key: "mpegNoiseReduction")
             }
         }
     }
 
-    private func optionPicker(title: String,
-                              selection: Binding<String>,
-                              key: String,
-                              values: Set<String>,
-                              currentApp: Bool = false) -> some View {
-        HStack {
+    private func optionPicker(_ title: String, key: String, currentApp: Bool? = nil) -> some View {
+        let known = Self.optionValues[key] ?? []
+        let current = options[key] ?? ""
+        return HStack {
             Text(title)
                 .frame(width: 220, alignment: .leading)
-            Picker(title, selection: selection) {
-                ForEach(values.sorted(), id: \.self) { Text($0).tag($0) }
+            // Writes only when the user picks a value, never when a reload changes it.
+            Picker(title, selection: Binding(
+                get: { current },
+                set: { newValue in
+                    guard !newValue.isEmpty else { return }
+                    options[key] = newValue
+                    Task {
+                        await applySetting(key: key, value: .string(newValue),
+                                           currentApp: currentApp)
+                        await reload()
+                    }
+                }
+            )) {
+                if !known.contains(current) {
+                    Text(current.isEmpty ? "Unknown" : current).tag(current)
+                }
+                ForEach(known, id: \.self) { Text(FriendlyName.of($0)).tag($0) }
             }
             .labelsHidden()
-            Button("Set") {
-                Task { await applySetting(key: key, value: .string(selection.wrappedValue),
-                                          currentApp: currentApp ? true : nil) }
-            }
-            .help("Write \(key) = \(selection.wrappedValue) to the current picture preset")
-        }
-        .onChange(of: selection.wrappedValue) { newValue in
-            if didLoad && values.contains(newValue) {
-                Task {
-                    await applySetting(key: key, value: .string(newValue),
-                                       currentApp: currentApp ? true : nil)
-                }
-            }
+            .frame(maxWidth: 320)
+            Spacer()
         }
     }
 
@@ -376,17 +381,8 @@ struct PictureView: View {
                 }
             }
         }
-        if let value = object["truMotionMode"]?.stringValue, truMotionSet.contains(value) {
-            truMotion = value
-        }
-        if let value = object["hdrDynamicToneMapping"]?.stringValue, toneMappingSet.contains(value) {
-            toneMapping = value
-        }
-        if let value = object["colorGamut"]?.stringValue, colorGamutSet.contains(value) {
-            colorGamut = value
-        }
-        if let value = object["mpegNoiseReduction"]?.stringValue, mpegSet.contains(value) {
-            mpegNr = value
+        for key in Self.optionValues.keys {
+            if let value = object[key]?.stringValue { options[key] = value }
         }
         didLoad = true
     }
@@ -421,16 +417,17 @@ struct PictureView: View {
         do {
             let result = try await app.invokeList("dump_settings", [], timeout: 60)
             let text = result.prettyJson()
-            rawJson = text
-            rawCategory = "picture"
+            dumpText = text
             app.appendLog("INFO", "Dumped settings tree (\(text.count) chars)")
         } catch {
             app.showError((error as? BridgeFailure)?.shortMessage ?? error.localizedDescription)
         }
     }
 
-    private let truMotionSet = Set(["off", "cinemaClear", "natural", "smooth", "user", "clear"])
-    private let toneMappingSet = Set(["on", "off", "HGIG"])
-    private let colorGamutSet = Set(["auto", "wide", "native", "off"])
-    private let mpegSet = Set(["off", "low", "medium", "high", "auto"])
+    private static let optionValues = [
+        "truMotionMode": ["off", "cinemaClear", "natural", "smooth", "clear", "user"],
+        "hdrDynamicToneMapping": ["on", "off", "HGIG"],
+        "colorGamut": ["auto", "wide", "native", "off"],
+        "mpegNoiseReduction": ["off", "auto", "low", "medium", "high"],
+    ]
 }

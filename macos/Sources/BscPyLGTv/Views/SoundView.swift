@@ -21,12 +21,10 @@ struct SoundView: View {
         Scrollable {
             VStack(alignment: .leading, spacing: 16) {
                 if !app.connectionStatus.isConnected {
-                    EmptyHint(
-                        title: "Not connected",
+                    NotConnectedHint(
                         message: "Connect to a TV to adjust sound settings.",
                         systemImage: "speaker.wave.2"
                     )
-                    .frame(height: 240)
                 } else {
                     volumeSection
                     outputSection
@@ -34,9 +32,12 @@ struct SoundView: View {
                 }
             }
         }
-        .task {
+        .task(id: app.connectionStatus.isConnected) {
             volumeSlider = Double(app.tv.volume ?? 0)
             await reload()
+        }
+        .onChange(of: app.tv.volume) { volume in
+            if let volume { volumeSlider = Double(volume) }
         }
     }
 
@@ -61,98 +62,76 @@ struct SoundView: View {
                     Button("Vol +") { app.press("VOLUMEUP") }.help("Increase volume")
                     Button("Vol −") { app.press("VOLUMEDOWN") }.help("Decrease volume")
                     Spacer()
-                    if let output = app.tv.soundOutput {
-                        Text("Output: \(output)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
                 }
             }
         }
     }
 
     private var outputSection: some View {
-        SectionCard("Sound output", subtitle: "current: \(currentOutput)", helpTopic: "sound") {
+        SectionCard("Sound output", subtitle: "Applies as soon as you choose", helpTopic: "sound") {
             VStack(alignment: .leading, spacing: 10) {
                 Picker("Output", selection: Binding(
                     get: { currentOutput },
-                    set: { _ in }
+                    set: { setOutput($0) }
                 )) {
-                    ForEach(Self.knownOutputs, id: \.self) { Text($0).tag($0) }
-                }
-                .labelsHidden()
-                .disabled(true)
-
-                HStack {
-                    ForEach(Self.knownOutputs.prefix(6), id: \.self) { output in
-                        Button(output) {
-                            Task {
-                                await app.run("change_sound_output", [.string(output)])
-                                await reload()
-                            }
-                        }
-                        .controlSize(.small)
-                        .help("Switch the TV audio output to \(output)")
-                        .tint(output == currentOutput ? .accentColor : nil)
+                    ForEach(choices(Self.knownOutputs, current: currentOutput), id: \.self) {
+                        Text(label($0)).tag($0)
                     }
                 }
+                .labelsHidden()
+                .frame(maxWidth: 320)
+
                 HStack {
-                    TextField("custom output id", text: $customOutput)
+                    TextField("Other output id", text: $customOutput)
                         .textFieldStyle(.roundedBorder)
                         .frame(maxWidth: 240)
                     Button("Switch") {
-                        let value = customOutput.trimmingCharacters(in: .whitespaces)
-                        guard !value.isEmpty else { return }
-                        Task {
-                            await app.run("change_sound_output", [.string(value)])
-                            await reload()
-                        }
+                        setOutput(customOutput.trimmingCharacters(in: .whitespaces))
                     }
                     .disabled(customOutput.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .help("Switch to an output that is not in the list")
                 }
-                Text("Common ids: tv_speaker, external_arc, external_optical, lineout, headphone.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
     }
 
     private var modeSection: some View {
-        SectionCard("Sound mode", subtitle: "current: \(currentMode)", helpTopic: "sound") {
-            HStack {
-                Picker("Mode", selection: Binding(
-                    get: { currentMode },
-                    set: { _ in }
-                )) {
-                    ForEach(Self.knownModes, id: \.self) { Text($0).tag($0) }
-                }
-                .labelsHidden()
-                .disabled(true)
-                Spacer()
-                Menu("Set mode") {
-                    ForEach(Self.knownModes, id: \.self) { mode in
-                        Button(mode) {
-                            Task {
-                                await app.run("set_settings", [
-                                    "sound",
-                                    ["soundMode": .string(mode)],
-                                ])
-                                await reload()
-                            }
-                        }
-                        .help("Write soundMode = \(mode) to the TV")
-                    }
+        SectionCard("Sound mode", subtitle: "Applies as soon as you choose", helpTopic: "sound") {
+            Picker("Mode", selection: Binding(
+                get: { currentMode },
+                set: { setMode($0) }
+            )) {
+                ForEach(choices(Self.knownModes, current: currentMode), id: \.self) {
+                    Text(label($0)).tag($0)
                 }
             }
+            .labelsHidden()
+            .frame(maxWidth: 320)
+        }
+    }
+
+    private func setOutput(_ output: String) {
+        guard !output.isEmpty else { return }
+        Task {
+            await app.run("change_sound_output", [.string(output)])
+            await reload()
+        }
+    }
+
+    private func setMode(_ mode: String) {
+        guard !mode.isEmpty else { return }
+        Task {
+            await app.run("set_settings", ["sound", ["soundMode": .string(mode)]])
+            await reload()
         }
     }
 
     private var currentOutput: String {
-        soundSettings["soundOutput"]?.stringValue ?? app.tv.soundOutput ?? "unknown"
+        app.tv.soundOutput ?? soundSettings["soundOutput"]?.stringValue ?? ""
     }
 
     private var currentMode: String {
-        soundSettings["soundMode"]?.stringValue ?? "unknown"
+        soundSettings["soundMode"]?.stringValue ?? ""
     }
 
     private func reload() async {
@@ -165,5 +144,14 @@ struct SoundView: View {
         } catch {
             app.showError((error as? BridgeFailure)?.shortMessage ?? error.localizedDescription)
         }
+    }
+
+    /// The known values, plus the current one if the TV reports something else.
+    private func choices(_ known: [String], current: String) -> [String] {
+        known.contains(current) ? known : [current] + known
+    }
+
+    private func label(_ id: String) -> String {
+        id.isEmpty ? "Unknown" : FriendlyName.of(id)
     }
 }

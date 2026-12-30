@@ -12,31 +12,30 @@ struct RemoteView: View {
                 statusCard
 
                 if !app.connectionStatus.isConnected {
-                    EmptyHint(
-                        title: "Not connected",
-                        message: "Pick a device in Devices and press Connect to use the remote.",
-                        systemImage: "rectangle.and.remote"
+                    NotConnectedHint(
+                        message: "Pick a TV in Devices and connect to use the remote.",
+                        systemImage: "av.remote"
                     )
-                    .frame(height: 220)
                 } else {
                     remoteControls
                 }
             }
         }
         .confirmationDialog(
-            "Are you sure?",
+            confirmDestructive ?? "Are you sure?",
             isPresented: Binding(
                 get: { confirmDestructive != nil },
                 set: { if !$0 { confirmDestructive = nil } }
             ),
             titleVisibility: .visible
         ) {
-            Button(confirmDestructive ?? "Confirm", role: .destructive) {
+            Button(confirmDestructive?.contains("Reboot") == true ? "Reboot" : "Power Off",
+                   role: .destructive) {
                 performDestructive()
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(confirmDestructive ?? "")
+            Text("This affects \(app.activeDevice?.name ?? "the connected TV").")
         }
     }
 
@@ -46,7 +45,7 @@ struct RemoteView: View {
         SectionCard(helpTopic: "remote") {
             HStack(spacing: 20) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(app.selectedDevice?.name ?? "No device")
+                    Text(app.activeDevice?.name ?? "No device")
                         .font(.title3.weight(.semibold))
                     Text(app.tv.statusLine)
                         .font(.callout)
@@ -61,7 +60,7 @@ struct RemoteView: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     HStack(spacing: 14) {
                         VStack(spacing: 2) {
-                            Text("\(app.tv.volume ?? 0)")
+                            Text(app.tv.volume.map(String.init) ?? "—")
                                 .font(.title2.weight(.bold))
                                 .monospacedDigit()
                             Text("VOL")
@@ -111,7 +110,7 @@ struct RemoteView: View {
                 .frame(width: 110)
 
                 dpad
-                    .frame(maxWidth: 320)
+                    .frame(maxWidth: 260)
                     .frame(maxWidth: .infinity)
 
                 VStack(spacing: 8) {
@@ -121,6 +120,10 @@ struct RemoteView: View {
                 }
                 .frame(width: 110)
             }
+
+            Divider()
+
+            TrackpadView()
 
             Divider()
 
@@ -138,10 +141,10 @@ struct RemoteView: View {
             ])
 
             buttonRow([
-                ("Red", nil, Color.red, "RED"),
-                ("Green", nil, Color.green, "GREEN"),
-                ("Yellow", nil, Color.yellow, "YELLOW"),
-                ("Blue", nil, Color.blue, "BLUE"),
+                ("Red", "circle.fill", Color.red, "RED"),
+                ("Green", "circle.fill", Color.green, "GREEN"),
+                ("Yellow", "circle.fill", Color.yellow, "YELLOW"),
+                ("Blue", "circle.fill", Color.blue, "BLUE"),
                 ("Guide", "list.bullet.rectangle", nil, "GUIDE"),
                 ("Search", "magnifyingglass", nil, "SEARCH"),
             ], helps: [
@@ -235,21 +238,20 @@ struct RemoteView: View {
     private var dpad: some View {
         Grid(horizontalSpacing: 10, verticalSpacing: 10) {
             GridRow {
-                Color.clear.frame(width: 54, height: 54)
+                Color.clear.frame(height: 48)
                 RemoteButton(title: "", systemImage: "chevron.up", help: "Navigate up") { app.press("UP") }
-                Color.clear.frame(width: 54, height: 54)
+                Color.clear.frame(height: 48)
             }
             GridRow {
                 RemoteButton(title: "", systemImage: "chevron.left", help: "Navigate left") { app.press("LEFT") }
                 RemoteButton(title: "OK", prominent: true, help: "Select the focused item (Enter)") { app.press("ENTER") }
                     .frame(width: 74, height: 74)
-                    .clipShape(Circle())
                 RemoteButton(title: "", systemImage: "chevron.right", help: "Navigate right") { app.press("RIGHT") }
             }
             GridRow {
-                Color.clear.frame(width: 54, height: 54)
+                Color.clear.frame(height: 48)
                 RemoteButton(title: "", systemImage: "chevron.down", help: "Navigate down") { app.press("DOWN") }
-                Color.clear.frame(width: 54, height: 54)
+                Color.clear.frame(height: 48)
             }
         }
     }

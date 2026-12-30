@@ -73,22 +73,51 @@ struct CalibrationView: View {
         "[{\"picture_mode\": \"dolby_cinema_dark\", \"white_level\": 750, \"primaries\": [0.6796, 0.3187, 0.2595, 0.6849, 0.1448, 0.0494]}]"
     @State private var doviApplyAll = false
     @State private var doviTargetDir = ""
-    @State private var tpcEnabled = true
 
     private var calibrationActive: Bool { app.calibrationMode != nil }
 
     var body: some View {
+        VStack(spacing: 0) {
+            sections
+            if app.connectionStatus.isConnected && !resultText.isEmpty {
+                Divider()
+                resultPane
+            }
+        }
+    }
+
+    /// Stays in view below the controls, so a result is visible wherever its button is.
+    private var resultPane: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Last result")
+                    .font(.headline)
+                Spacer()
+                Button("Close") { resultText = "" }
+                    .controlSize(.small)
+            }
+            ScrollView {
+                Text(resultText)
+                    .font(.system(.caption, design: .monospaced))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(height: 96)
+        }
+        .padding(12)
+        .background(Color(NSColor.controlBackgroundColor))
+    }
+
+    private var sections: some View {
         Scrollable {
             VStack(alignment: .leading, spacing: 16) {
                 warningCard
 
                 if !app.connectionStatus.isConnected {
-                    EmptyHint(
-                        title: "Not connected",
+                    NotConnectedHint(
                         message: "Connect to a TV before running calibration commands.",
                         systemImage: "gauge.with.needle"
                     )
-                    .frame(height: 200)
                 } else if !app.calibrationAvailable {
                     SectionCard("Calibration support missing") {
                         Text("This Python environment has no numpy, so bscpylgtv runs without "
@@ -120,7 +149,7 @@ struct CalibrationView: View {
             ),
             titleVisibility: .visible
         ) {
-            Button(pendingConfirm ?? "Run", role: .destructive) {
+            Button("Continue", role: .destructive) {
                 let action = pendingAction
                 pendingConfirm = nil
                 pendingAction = nil
@@ -131,7 +160,7 @@ struct CalibrationView: View {
                 pendingAction = nil
             }
         } message: {
-            Text(pendingConfirm ?? "")
+            Text("This changes \(app.activeDevice?.name ?? "the connected TV").")
         }
     }
 
@@ -229,7 +258,7 @@ struct CalibrationView: View {
                     helpTopic: "calibration") {
             VStack(alignment: .leading, spacing: 12) {
                 GroupBox("Bypass (DDC reset) / factory reset") {
-                    VStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Button("Bypass SDR") {
                                 confirm("Upload unity 1D LUT and reset SDR bypass modes?") {
@@ -268,14 +297,6 @@ struct CalibrationView: View {
                             Button("Upload unity 1D LUT") {
                                 confirm("Replace the TV's current 1D LUT with a unity LUT?") {
                                     Task { await runResult("upload_1d_lut") }
-                                }
-                            }
-                            Button("Restore factory tonemap") {
-                                confirm("Restore factory tonemapping parameters?") {
-                                    Task {
-                                        await runResult("set_tonemap_params",
-                                                        [.string("hdr_cinema"), .array([])])
-                                    }
                                 }
                             }
                         }
@@ -444,16 +465,22 @@ struct CalibrationView: View {
                         }
                     }
                     Button("Restore factory") {
-                        confirm("Restore factory tonemapping parameters?") {
+                        confirm("Restore factory tonemapping parameters for '\(calMode)'?") {
                             Task {
                                 await runResult("set_tonemap_params",
                                                 [.string(calMode), .array([])], timeout: 60)
                             }
                         }
                     }
+                    if !Self.hdrModes.contains(calMode) {
+                        Text("Choose an HDR10 picture mode at the top first.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                     Spacer()
                 }
                 .controlSize(.small)
+                .disabled(!Self.hdrModes.contains(calMode))
             }
         }
     }
@@ -477,17 +504,17 @@ struct CalibrationView: View {
                             doviTargetDir = url.path
                         }
                     }
-                    Text(doviTargetDir.isEmpty ? "current working directory" : doviTargetDir)
+                    Text(doviTargetDir.isEmpty ? "No folder chosen" : doviTargetDir)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 HStack {
                     Button("Write config file") {
-                        confirm("Generate a Dolby Vision config file for USB upload?") {
-                            Task { await writeDoviConfig() }
-                        }
+                        Task { await writeDoviConfig() }
                     }
+                    .disabled(doviTargetDir.isEmpty)
+                    .help("Save the config file in the chosen folder – nothing is sent to the TV")
                     Button("Upload DoVi config to TV") {
                         confirm("Upload Dolby Vision config via calibration API? (not recommended on >= 2020 models)") {
                             Task {
@@ -496,7 +523,7 @@ struct CalibrationView: View {
                             }
                         }
                     }
-                    Button("USB update/restore") {
+                    Button("Apply from USB") {
                         confirm("Apply the Dolby Vision config file from USB to the TV?") {
                             Task { await runResult("set_usb_dolby_vision_config", [.string("Update")]) }
                         }
@@ -605,19 +632,16 @@ struct CalibrationView: View {
                         }
                     }
                     Button("Enable full service menu") {
-                        Task { await runResult("set_settings", ["other", ["svcMenuFlag": false]]) }
+                        confirm("Enable the full service menu?") {
+                            Task { await runResult("set_settings", ["other", ["svcMenuFlag": false]]) }
+                        }
                     }
                 }
                 .controlSize(.small)
 
                 HStack(spacing: 10) {
-                    Button("TPC \(tpcEnabled ? "on" : "off")") {
-                        Task { await runResult("enable_tpc_or_gsr", ["tpc", .bool(tpcEnabled)]) }
-                        tpcEnabled.toggle()
-                    }
-                    Button("GSR \(tpcEnabled ? "off" : "on")") {
-                        Task { await runResult("enable_tpc_or_gsr", ["gsr", .bool(!tpcEnabled)]) }
-                    }
+                    protectionButtons("TPC", "Temporal Peak Control", algo: "tpc")
+                    protectionButtons("GSR", "Global Stress Reduction", algo: "gsr")
                     Spacer()
                 }
                 .controlSize(.small)
@@ -627,7 +651,7 @@ struct CalibrationView: View {
                         Picker("Color temp", selection: $colorTemp) {
                             ForEach(["cool", "medium", "warm"], id: \.self) { Text($0).tag($0) }
                         }
-                        .frame(width: 130)
+                        .frame(width: 180)
                         ForEach(0..<6, id: \.self) { index in
                             NumberField(title: Self.wbLabels[index],
                                         text: $wb[index], width: 62)
@@ -661,6 +685,20 @@ struct CalibrationView: View {
         }
     }
 
+    @ViewBuilder
+    private func protectionButtons(_ short: String, _ name: String, algo: String) -> some View {
+        Button("\(short) on") {
+            Task { await runResult("enable_tpc_or_gsr", [.string(algo), true]) }
+        }
+        .help("Turn \(name) on")
+        Button("\(short) off") {
+            confirm("Turn off \(name)? It helps protect the panel from burn-in.") {
+                Task { await runResult("enable_tpc_or_gsr", [.string(algo), false]) }
+            }
+        }
+        .help("Turn \(name) off – asks for confirmation")
+    }
+
     private var infoSection: some View {
         SectionCard("Calibration info", helpTopic: "calibration") {
             VStack(alignment: .leading, spacing: 8) {
@@ -675,20 +713,6 @@ struct CalibrationView: View {
                     Spacer()
                 }
                 .controlSize(.small)
-                ScrollView {
-                    Text(resultText.isEmpty ? "Results appear here." : resultText)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(height: 160)
-                .padding(6)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color(NSColor.textBackgroundColor))
-                        .overlay(RoundedRectangle(cornerRadius: 6)
-                            .stroke(Color.secondary.opacity(0.25)))
-                )
             }
         }
     }

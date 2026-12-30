@@ -3,9 +3,11 @@
 A native macOS app for controlling and calibrating LG webOS TVs, built on the
 [bscpylgtv](https://github.com/chros73/bscpylgtv) Python library.
 
-The app covers remote control, inputs, apps, picture and sound settings, network
-discovery, and LG's calibration API (1D/3D LUTs, tone mapping, Dolby Vision
-config, internal test patterns).
+The app covers remote control, a trackpad that works like the Magic Remote pointer,
+inputs, apps, picture and sound settings, network discovery, and LG's calibration API
+(1D/3D LUTs, tone mapping, Dolby Vision config, internal test patterns).
+
+<img src="docs/remote.png" width="640" alt="The Remote section with the D-pad, trackpad and playback buttons, connected to the simulated TV">
 
 > **Warning:** wrong calibration data can damage a TV's configuration. Back up
 > the current LUTs before uploading anything.

@@ -165,6 +165,7 @@ struct HelpLink: View {
         }
         .buttonStyle(.borderless)
         .foregroundStyle(.secondary)
+        .accessibilityLabel("Help for this section")
         .help("Quick tip about this section (click for a pinned overlay)")
         .popover(isPresented: $show, arrowEdge: .top) {
             if let item = HelpContent.topic(topic) {

@@ -19,12 +19,10 @@ struct InputsView: View {
         Scrollable {
             VStack(alignment: .leading, spacing: 16) {
                 if !app.connectionStatus.isConnected {
-                    EmptyHint(
-                        title: "Not connected",
+                    NotConnectedHint(
                         message: "Connect to a TV to browse and switch inputs.",
-                        systemImage: "input"
+                        systemImage: "cable.connector"
                     )
-                    .frame(height: 240)
                 } else {
                     inputsSection
                     customInputSection
@@ -61,8 +59,7 @@ struct InputsView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(8)
                         }
-                        .buttonStyle(.bordered)
-                        .tint(active ? .accentColor : nil)
+                        .buttonStyle(TileButtonStyle(highlighted: active))
                         .help("Switch the TV to \(input.title)")
                     }
                 }
@@ -76,7 +73,7 @@ struct InputsView: View {
                 }
                 .help("Open the TV’s own on-screen input picker")
                 Spacer()
-                if let current = app.tv.currentAppId {
+                if let current = app.tv.currentAppTitle {
                     Text("Current: \(current)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -129,7 +126,7 @@ struct InputsView: View {
                     }
                 }
             }
-            Text("PC mode icon: pick \"PC\"; Home Theatre mode: pick \"Home Theatre\".")
+            Text("PC turns off most picture processing. Home Theatre is for players and streaming devices.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -162,7 +159,7 @@ struct InputsView: View {
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(TileButtonStyle())
                         }
                     }
                 }
@@ -196,10 +193,10 @@ struct InputsView: View {
 
     private func iconName(for input: TVState.NamedItem) -> String {
         let id = input.id.lowercased()
-        if id.contains("hdmi") { return "hdmi.port" }
+        if id.contains("hdmi") { return "cable.connector" }
         if id.contains("tv") || id.contains("livetv") { return "antenna.radiowaves.left.and.right" }
         if id.contains("av") || id.contains("comp") { return "video" }
         if id.contains("pc") || id.contains("rgb") { return "desktopcomputer" }
-        return "input"
+        return "cable.connector"
     }
 }

@@ -18,8 +18,7 @@ struct AppsView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !app.connectionStatus.isConnected {
-                EmptyHint(
-                    title: "Not connected",
+                NotConnectedHint(
                     message: "Connect to a TV to launch and close apps.",
                     systemImage: "square.grid.2x2"
                 )
@@ -39,7 +38,7 @@ struct AppsView: View {
                 Text("Running app")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                Text(app.tv.currentAppId ?? "—")
+                Text(app.tv.currentAppTitle ?? "—")
                     .font(.callout.weight(.medium))
                     .lineLimit(1)
                     .textSelection(.enabled)
@@ -62,7 +61,7 @@ struct AppsView: View {
                 .foregroundStyle(.secondary)
             TextField("Search apps", text: $searchText)
                 .textFieldStyle(.plain)
-            Text("\(filteredApps.count)")
+            Text(filteredApps.count == 1 ? "1 app" : "\(filteredApps.count) apps")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
@@ -74,8 +73,10 @@ struct AppsView: View {
         ScrollView {
             if filteredApps.isEmpty {
                 EmptyHint(
-                    title: "No apps",
-                    message: "The TV reported no installed apps yet. Try reconnecting.",
+                    title: app.tv.apps.isEmpty ? "No apps" : "No matches",
+                    message: app.tv.apps.isEmpty
+                        ? "The TV reported no installed apps yet. Try reconnecting."
+                        : "No installed app matches “\(searchText)”.",
                     systemImage: "square.grid.2x2"
                 )
                 .frame(height: 300)
@@ -99,8 +100,7 @@ struct AppsView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(10)
                         }
-                        .buttonStyle(.bordered)
-                        .tint(running ? .accentColor : nil)
+                        .buttonStyle(TileButtonStyle(highlighted: running))
                         .help("Launch \(item.title) (\(item.id))" + (running ? " – currently running" : ""))
                         .contextMenu {
                             Button("Launch") { app.launchApp(item.id) }

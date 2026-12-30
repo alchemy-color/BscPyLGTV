@@ -130,6 +130,15 @@ def simulator_tests():
     check("simulator: remote button", state("volume", 31))
     invoke("button", "MUTE")
     check("simulator: mute button", state("muted", True))
+    for delta in ((100, -50), (-30, 10), (5000, 0)):
+        invoke("move", *delta)
+    res = [invoke("scroll", 0, -5), invoke("click"), invoke("click")]
+    time.sleep(0.2)
+    call("state")
+    clicks = [event["data"]["message"] for event in bp.events
+              if event.get("event") == "log" and "clicked" in event["data"]["message"]]
+    check("simulator: trackpad", all("error" not in r for r in res)
+          and clicks == ["Simulated TV: pointer clicked at 1919, 500"] * 2, str((res, clicks)))
     invoke("set_input", "HDMI_2")
     check("simulator: input", state("currentApp", "com.webos.app.hdmi2"))
     invoke("launch_app", "netflix")

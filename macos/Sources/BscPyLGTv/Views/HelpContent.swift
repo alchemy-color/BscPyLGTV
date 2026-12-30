@@ -55,19 +55,15 @@ enum HelpContent {
     static let gettingStarted = HelpTopic(
         id: "getting-started",
         title: "Getting started",
-        icon: "rocket",
-        summary: "Install the library, point the app at Python, connect your TV.",
+        icon: "flag.checkered",
+        summary: "Let the app set itself up, then connect your TV.",
         steps: [
-            .titled("Install bscpylgtv",
-                    "pip install \"bscpylgtv[with_calibration]\"  (the [with_calibration] "
-                    + "extra adds numpy, required for calibration tools)."),
-            .titled("Choose the Python interpreter",
-                    "Devices tab → Application settings → Python executable. Use the same "
-                    + "interpreter you installed the package into "
-                    + "(check with: which python3)."),
-            .titled("Restart the bridge",
-                    "Devices tab → Restart bridge. The Bridge status badge turns green “Ready” "
-                    + "and the Environment card shows the library version."),
+            .titled("Install Python 3",
+                    "From python.org or Homebrew, if you don’t have it yet."),
+            .titled("Wait for the first setup",
+                    "On first launch the app downloads the bscpylgtv library into its own "
+                    + "private environment. This needs a network connection. The badge at the "
+                    + "top turns green “Bridge OK” when it is done."),
             .titled("Add and connect a TV",
                     "See “Adding a device” for the step-by-step guide."),
         ],
@@ -187,12 +183,16 @@ enum HelpContent {
     static let remote = HelpTopic(
         id: "remote",
         title: "Remote control",
-        icon: "rectangle.and.remote",
-        summary: "D-pad, volume, playback, system actions.",
+        icon: "av.remote",
+        summary: "D-pad, trackpad, volume, playback, system actions.",
         steps: [],
         paragraphs: [
             "All remote buttons send the corresponding SSAP button command immediately. "
             + "Hover any button to see exactly what it does.",
+            "The trackpad works like the Magic Remote pointer: move over it to move the TV "
+            + "pointer, click to select, scroll with two fingers. Set the speed with the slider.",
+            "“Capture pointer” hands your whole mouse or trackpad to the TV, so you never run "
+            + "out of room. Press Esc to get your pointer back; switching apps also releases it.",
             "System actions (Power Off, Reboot) ask for confirmation first. Screenshot saves "
             + "a 960x540 JPG on the TV itself.",
         ],
@@ -206,7 +206,7 @@ enum HelpContent {
     static let inputs = HelpTopic(
         id: "inputs",
         title: "Inputs & channels",
-        icon: "input",
+        icon: "cable.connector",
         summary: "Switch sources, set HDMI to PC mode, change channels.",
         steps: [
             .titled("Switch input",
@@ -256,8 +256,8 @@ enum HelpContent {
                     "The value is sent when you release the slider (backlight, contrast, "
                     + "brightness, color, sharpness)."),
             .titled("Use an option",
-                    "TruMotion / tone mapping / gamut / MPEG-NR: choose the value and press "
-                    + "Set (or let the picker apply automatically)."),
+                    "TruMotion / tone mapping / gamut / MPEG-NR: the value is sent as soon as "
+                    + "you choose it."),
             .titled("Raw payloads",
                     "The Custom settings box sends arbitrary set_settings JSON, e.g. "
                     + "category “picture” with {\"hdrDynamicToneMapping\": \"HGIG\"}. "
@@ -281,15 +281,13 @@ enum HelpContent {
         summary: "Volume, mute, output and sound mode.",
         steps: [
             .titled("Change the output",
-                    "Use the quick buttons (tv_speaker, external_arc, external_optical …) "
-                    + "or type any output id and press Switch."),
+                    "Choose one from the list, or type another output id and press Switch."),
             .titled("Change the sound mode",
-                    "Menu “Set mode” writes soundMode via set_settings."),
+                    "Choose one from the list. It applies right away."),
         ],
         paragraphs: [],
         tips: [
-            "Output ids differ slightly between models – the current value is always shown "
-            + "in the card subtitle.",
+            "Not every model has every output. The list shows the current one.",
         ]
     )
 
@@ -330,8 +328,7 @@ enum HelpContent {
             "If a command fails with “3D LUT Upload not supported”, your chip type is "
             + "unknown to the library: pass calibration_info (advanced) or stick to "
             + "bypass/level commands.",
-            "The result pane at the bottom of the Calibration tab shows the raw reply of "
-            + "the last command.",
+            "“Last result” at the bottom of the window shows the raw reply of the last command.",
         ]
     )
 

@@ -5,6 +5,7 @@ struct DevicesView: View {
 
     @State private var draft = Device()
     @State private var draftLoadedID: UUID?
+    @State private var confirmDelete = false
 
     var body: some View {
         Scrollable {
@@ -15,7 +16,6 @@ struct DevicesView: View {
                     deviceEditor
                         .frame(maxWidth: .infinity)
                 }
-                .frame(minHeight: 320)
 
                 scanSection
                 settingsSection
@@ -27,6 +27,16 @@ struct DevicesView: View {
         }
         .onAppear {
             loadDraft()
+        }
+        .confirmationDialog("Delete “\(draft.name)”?", isPresented: $confirmDelete,
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                app.removeDevice(draft)
+                loadDraft()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes the TV from the list. Its pairing key is kept.")
         }
     }
 
@@ -59,6 +69,7 @@ struct DevicesView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(device.id == app.selectedDeviceID ? .isSelected : [])
                 }
                 Button {
                     let device = Device(name: "New TV \(app.devices.count + 1)", host: "")
@@ -99,7 +110,7 @@ struct DevicesView: View {
                         Text("Pairing type")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Picker("", selection: $draft.pairingType) {
+                        Picker("Pairing type", selection: $draft.pairingType) {
                             ForEach(Device.pairingTypes, id: \.self) { Text($0).tag($0) }
                         }
                         .labelsHidden()
@@ -108,14 +119,14 @@ struct DevicesView: View {
                         Text("Connection timeout (s)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        TextField("", value: $draft.timeoutConnect, format: .number)
+                        TextField("Connection timeout", value: $draft.timeoutConnect, format: .number)
                             .textFieldStyle(.roundedBorder)
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Retry attempts")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        TextField("", value: $draft.retryAttempts, format: .number)
+                        TextField("Retry attempts", value: $draft.retryAttempts, format: .number)
                             .textFieldStyle(.roundedBorder)
                     }
                 }
@@ -127,11 +138,7 @@ struct DevicesView: View {
                     Toggle("Connect without SSL", isOn: $draft.withoutSSL)
                         .toggleStyle(.checkbox)
                     Spacer()
-                    Button("Delete…", role: .destructive) {
-                        let device = draft
-                        app.removeDevice(device)
-                        loadDraft()
-                    }
+                    Button("Delete…", role: .destructive) { confirmDelete = true }
                     .disabled(!app.devices.contains(where: { $0.id == draft.id }))
                     .help("Remove this TV entry (its pairing key stays in the key file)")
                     Button("Save") {
@@ -227,7 +234,7 @@ struct DevicesView: View {
                         Text("Bridge log level")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Picker("", selection: $app.settings.defaultLogLevel) {
+                        Picker("Bridge log level", selection: $app.settings.defaultLogLevel) {
                             ForEach(["DEBUG", "INFO", "WARNING", "ERROR"], id: \.self) {
                                 Text($0).tag($0)
                             }
@@ -287,7 +294,7 @@ struct DevicesView: View {
                 if let error = bridgeErrorText {
                     InfoRow(label: "Problem", value: error)
                 }
-                Text("Install the library for the selected interpreter with:\n"
+                Text("The app installs the library by itself. To use your own Python, install it with:\n"
                      + "pip install \"bscpylgtv[with_calibration]\"")
                     .font(.caption)
                     .foregroundStyle(.secondary)

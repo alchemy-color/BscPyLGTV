@@ -81,6 +81,7 @@ final class AppState: ObservableObject {
     @Published var isScanning = false
     @Published var requestedHelp: String?
 
+    private var connectedDeviceID: UUID?
     private var pinSessionActive = false
     private var bridge: BridgeProcess?
     private var isStoppingBridge = false
@@ -123,6 +124,13 @@ final class AppState: ObservableObject {
 
     var selectedDevice: Device? {
         devices.first { $0.id == selectedDeviceID }
+    }
+
+    /// The TV that commands go to: the connected one, which can differ from the selection.
+    var activeDevice: Device? {
+        connectionStatus.isConnected
+            ? devices.first { $0.id == connectedDeviceID } ?? selectedDevice
+            : selectedDevice
     }
 
     var calibrationAvailable: Bool {
@@ -522,6 +530,7 @@ final class AppState: ObservableObject {
         if !bridgeStatus.isReady {
             startBridge()
         }
+        connectedDeviceID = target.id
         connectionStatus = .connecting
         Task {
             do {
@@ -694,10 +703,8 @@ final class AppState: ObservableObject {
     }
 
     func removeDevice(_ device: Device) {
-        // Removing the device changes the selection, so check it first.
-        let wasSelected = selectedDeviceID == device.id
         devices.removeAll { $0.id == device.id }
-        if case .connected = connectionStatus, wasSelected {
+        if connectionStatus.isConnected, connectedDeviceID == device.id {
             disconnect()
         }
     }

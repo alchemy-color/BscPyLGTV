@@ -29,13 +29,13 @@ enum SidebarItem: String, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
-        case .remote: return "rectangle.and.remote"
-        case .inputs: return "input"
+        case .remote: return "av.remote"
+        case .inputs: return "cable.connector.horizontal"
         case .apps: return "square.grid.2x2"
         case .picture: return "photo"
         case .sound: return "speaker.wave.2"
         case .calibration: return "gauge.with.needle"
-        case .devices: return "tv.and.mediabox"
+        case .devices: return "tv"
         case .log: return "doc.text"
         case .help: return "questionmark.circle"
         }
@@ -50,7 +50,14 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(SidebarItem.allCases, selection: $selection) { item in
-                Label(item.rawValue, systemImage: item.systemImage)
+                Label {
+                    Text(item.rawValue)
+                        .padding(.leading, 6)
+                } icon: {
+                    Image(systemName: item.systemImage)
+                        .font(.system(size: 19))
+                        .frame(width: 28, height: 28)
+                }
                     .tag(item)
                     .help(item.help)
             }
@@ -122,14 +129,39 @@ struct ContentView: View {
     private var statusView: some View {
         HStack(spacing: 8) {
             StatusBadge(
-                text: app.bridgeStatus.isReady ? "Bridge OK" : "Bridge",
-                color: app.bridgeStatus.isReady ? .green : .orange
+                text: bridgeText,
+                color: bridgeColor
             )
+            .help("The helper process that talks to the TV – details in Devices and Log")
             StatusBadge(
-                text: app.connectionStatus.label
-                    + (app.connectionStatus.isConnected && app.tv.isSimulated ? " (simulated)" : ""),
+                text: connectionText,
                 color: connectionColor
             )
+            .help(app.connectionStatus.label)
+        }
+    }
+
+    private var bridgeText: String {
+        switch app.bridgeStatus {
+        case .ready: return "Bridge OK"
+        case .failed: return "Bridge failed"
+        case .idle, .starting: return "Setting up…"
+        }
+    }
+
+    private var bridgeColor: Color {
+        switch app.bridgeStatus {
+        case .ready: return .green
+        case .failed: return .red
+        case .idle, .starting: return .orange
+        }
+    }
+
+    private var connectionText: String {
+        switch app.connectionStatus {
+        case .connected where app.tv.isSimulated: return "Connected (simulated)"
+        case .failed: return "Connection failed"
+        default: return app.connectionStatus.label
         }
     }
 
@@ -146,26 +178,15 @@ struct ContentView: View {
         Group {
             switch app.connectionStatus {
             case .connected:
-                Button {
-                    app.disconnect()
-                } label: {
-                    Label("Disconnect", systemImage: "power")
-                }
+                // Text, because a power symbol would look like the TV's power button.
+                Button("Disconnect") { app.disconnect() }
                 .help("Close the connection to the selected TV")
             case .connecting:
-                Button {
-                    app.disconnect()
-                } label: {
-                    Label("Connecting…", systemImage: "hourglass")
-                }
+                Button("Connect") {}
                 .disabled(true)
                 .help("A connection attempt is in progress…")
             case .disconnected, .failed:
-                Button {
-                    app.connect()
-                } label: {
-                    Label("Connect", systemImage: "power")
-                }
+                Button("Connect") { app.connect() }
                 .keyboardShortcut("k", modifiers: [.command])
                 .help("Connect to the selected TV (⌘K), pairing if needed")
             }
@@ -175,7 +196,7 @@ struct ContentView: View {
     private var connectionFooter: some View {
         VStack(alignment: .leading, spacing: 6) {
             Divider()
-            if let device = app.selectedDevice {
+            if let device = app.activeDevice {
                 Text(device.name)
                     .font(.callout.weight(.semibold))
                     .lineLimit(1)

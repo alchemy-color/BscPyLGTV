@@ -41,6 +41,8 @@ SwiftUI views -> AppState -> BridgeProcess -> bridge.py -> WebOsClient -> TV
 - `macos/Sources/BscPyLGTv/Models/TVState.swift`: typed accessors over the raw state snapshot.
 - `macos/Sources/BscPyLGTv/Views/`: one view per sidebar item. In-app help text is in
   `HelpContent.swift`; update it when a feature changes.
+- `macos/Sources/BscPyLGTv/Views/TrackpadView.swift`: pointer input. `PointerSender` merges
+  movement and keeps one request in flight; the bridge skips state snapshots for it.
 - `macos/Bridge/bridge.py`: protocol is documented in its docstring. `invoke` calls any
   public `WebOsClient` method by name, so most new features need only Swift changes.
 - `macos/Bridge/simulator.py`: simulated TV, used when the host is `simulator`. A loopback

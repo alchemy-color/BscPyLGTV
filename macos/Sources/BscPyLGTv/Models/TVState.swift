@@ -14,6 +14,13 @@ struct TVState: Equatable {
     var isScreenOn: Bool { raw["isScreenOn"]?.boolValue ?? false }
 
     var currentAppId: String? { raw["currentApp"]?.stringValue }
+    /// Name of the running app or input, falling back to its id.
+    var currentAppTitle: String? {
+        guard let id = currentAppId, !id.isEmpty else { return nil }
+        return inputs.first { $0.id == id }?.title
+            ?? apps.first { $0.id == id }?.title
+            ?? id.replacingOccurrences(of: "com.webos.app.", with: "")
+    }
     var volume: Int? { raw["volume"]?.intValue }
     var muted: Bool? { raw["muted"]?.boolValue }
     var soundOutput: String? { raw["soundOutput"]?.stringValue }
@@ -126,14 +133,14 @@ struct TVState: Equatable {
         guard isConnected else { return "Disconnected" }
         var parts: [String] = []
         parts.append(isOn ? (powerState ?? "On") : "Off")
-        if let app = currentAppId, !app.isEmpty {
-            parts.append(app.replacingOccurrences(of: "com.webos.app.", with: ""))
+        if let app = currentAppTitle {
+            parts.append(app)
         }
         if let volume, let muted {
             parts.append(muted ? "Mute (\(volume))" : "Vol \(volume)")
         }
         if let output = soundOutput, !output.isEmpty {
-            parts.append(output)
+            parts.append(FriendlyName.of(output))
         }
         return parts.joined(separator: " · ")
     }
